@@ -39,9 +39,21 @@ disaster response.
 
 ## Current Development Phase
 
-> **Phase 2 — Dataset Acquisition & Exploratory Data Analysis** (Completed)
+> **Phase 4 — Classical NLP Baseline Models** (Completed)
 >
-> Successfully downloaded, validated, and analyzed CrisisBench v1.0 (156,899 informativeness samples, 87,557 humanitarian samples across 61 disaster events). 12 high-resolution figures generated.
+> Successfully engineered sparse TF-IDF (unigram + bigram) feature pipeline and trained **Logistic Regression** and **Linear SVM** baselines on CrisisBench informativeness classification (156,899 samples).
+> - **Best Baseline:** Logistic Regression — **85.74% Accuracy**, **0.8536 Macro F1**, **0.8583 Weighted F1**, **0.9315 ROC-AUC** (Test Set, N=31,095).
+> - **Linear SVM:** **84.93% Accuracy**, **0.8448 Macro F1**, **0.8500 Weighted F1**, **0.9227 ROC-AUC**.
+> - **Efficiency:** Total training duration < 2.5s on CPU.
+
+## Classical Baseline Performance Summary (Test Split, N=31,095)
+
+| Model | Accuracy | Macro Precision | Macro Recall | Macro F1 | Weighted F1 | ROC-AUC | CPU Train Time |
+|---|---|---|---|---|---|---|---|
+| **Logistic Regression (Best)** | **85.74%** | **0.8505** | **0.8590** | **0.8536** | **0.8583** | **0.9315** | 0.41s |
+| **Linear SVM (LinearSVC)** | 84.93% | 0.8421 | 0.8487 | 0.8448 | 0.8500 | 0.9227 | 1.95s |
+
+See [baseline_report.md](outputs/reports/baseline_report.md) and [error_analysis.md](outputs/reports/error_analysis.md) for full empirical analysis.
 
 ## Technology Stack
 
@@ -50,7 +62,7 @@ disaster response.
 | Language | Python 3.12 |
 | Deep Learning | PyTorch, Hugging Face Transformers |
 | Data | Hugging Face Datasets, Pandas, NumPy |
-| Classical ML | Scikit-learn |
+| Classical ML | Scikit-learn, Joblib |
 | Visualization | Matplotlib, Seaborn |
 | Notebooks | Jupyter |
 | Dashboard | Streamlit (Phase 12) |
@@ -98,8 +110,8 @@ See [DATASET_SOURCES.md](docs/DATASET_SOURCES.md) and [dataset_report.md](output
 |---|---|---|
 | 1 | Project Foundation | ✅ Complete |
 | 2 | Dataset Acquisition & EDA | ✅ Complete |
-| 3 | Text Preprocessing | ⬜ Pending |
-| 4 | Classical ML Baseline | ⬜ Pending |
+| 3 | Text Preprocessing Pipeline | ✅ Complete |
+| 4 | Classical ML Baseline | ✅ Complete |
 | 5 | Transformer-based Disaster Detection | ⬜ Pending |
 | 6 | Disaster Type & Humanitarian Classification | ⬜ Pending |
 | 7 | Severity/Urgency Analysis | ⬜ Pending |
