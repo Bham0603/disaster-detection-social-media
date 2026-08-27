@@ -39,9 +39,9 @@ disaster response.
 
 ## Current Development Phase
 
-> **Phase 1 — Project Foundation** (Active)
+> **Phase 2 — Dataset Acquisition & Exploratory Data Analysis** (Completed)
 >
-> Setting up directory structure, documentation, environment, and dataset plan.
+> Successfully downloaded, validated, and analyzed CrisisBench v1.0 (156,899 informativeness samples, 87,557 humanitarian samples across 61 disaster events). 12 high-resolution figures generated.
 
 ## Technology Stack
 
@@ -74,24 +74,30 @@ All model training and inference pipelines are designed to fit within 4 GB VRAM.
 Mixed-precision training (FP16) and small batch sizes are used where appropriate.
 No cloud GPU is required for standard experiments.
 
-## Dataset Plan
+## Primary Dataset (Empirical Statistics)
 
-**Primary dataset**: CrisisBench (v1.0) — a consolidated benchmark of ~166K tweets
-aggregating eight crisis-related datasets with unified labels for informativeness and
-humanitarian classification.
+**Primary dataset**: [CrisisBench (v1.0)](docs/DATASET_SOURCES.md) (Alam et al., ICWSM 2021)
 
-**Supplementary dataset**: CrisisMMD (v2.0) — ~18K multimodal tweet–image pairs from
-seven 2017 disasters, annotated for informativeness, humanitarian categories, and
-damage severity. Used in later phases for image analysis and multimodal fusion.
+- **Informativeness Task (Binary)**: 156,899 samples
+  - `informative`: 94,046 (59.94%)
+  - `not_informative`: 62,853 (40.06%)
+  - Splits: Train (109,796 / 70.0%), Dev (16,008 / 10.2%), Test (31,095 / 19.8%)
+- **Humanitarian Task (11 Classes)**: 87,557 samples
+  - `not_humanitarian`: 51,635 (58.97%)
+  - Minority critical classes: `missing_and_found_people` (531 / 0.61%), `displaced_and_evacuations` (511 / 0.58%)
+  - Splits: Train (61,235 / 69.9%), Dev (8,957 / 10.2%), Test (17,365 / 19.8%)
+- **Unique Events**: 61 disaster events
+- **Text Profile**: Mean length = 106.2 characters (15.7 words); max = 4,153 characters.
+- **Completeness**: 0 empty texts (0.00% missing values across all columns).
 
-See [DATASET_PLAN.md](docs/DATASET_PLAN.md) for full details.
+See [DATASET_SOURCES.md](docs/DATASET_SOURCES.md) and [dataset_report.md](outputs/reports/dataset_report.md) for complete analysis.
 
 ## Planned Phases
 
 | Phase | Description | Status |
 |---|---|---|
-| 1 | Project Foundation | ✅ Active |
-| 2 | Dataset Acquisition & EDA | ⬜ Pending |
+| 1 | Project Foundation | ✅ Complete |
+| 2 | Dataset Acquisition & EDA | ✅ Complete |
 | 3 | Text Preprocessing | ⬜ Pending |
 | 4 | Classical ML Baseline | ⬜ Pending |
 | 5 | Transformer-based Disaster Detection | ⬜ Pending |
