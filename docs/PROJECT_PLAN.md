@@ -53,20 +53,17 @@ preceding phase is complete and verified.
 
 **Goal**: Build a robust, reusable text preprocessing pipeline for social-media text.
 
-**Tasks**:
-- Implement preprocessing functions in `src/preprocessing/`
-  - URL removal
-  - @mention normalization
-  - Hashtag segmentation / retention strategies
-  - Emoji handling (remove vs. convert to text)
-  - Lowercasing, punctuation handling
-  - Contraction expansion
-  - Optional stopword removal
-  - Tokenization (for classical ML)
-- Create preprocessing configuration (toggle features on/off)
-- Apply preprocessing to the dataset and save to `data/processed/`
-- Verify preprocessing quality with before/after examples
-- Unit tests for preprocessing functions
+**Deliverables**:
+- Preprocessing policy specification: `docs/PREPROCESSING_POLICY.md`
+- Preprocessing configuration: `configs/preprocessing.yaml`
+- Modular cleaner module: `src/preprocessing/text_cleaner.py`
+- Batch dataset processor: `src/preprocessing/process_dataset.py`
+- Quality assurance validation: `src/preprocessing/validate_processed.py`
+- Preprocessing analysis notebook: `notebooks/03_preprocessing_analysis.ipynb`
+- Empirical report: `outputs/reports/preprocessing_report.md`
+- Unit and dataset test suites: `tests/test_text_cleaner.py`, `tests/test_processed_dataset.py`
+
+**Status**: ✅ Complete
 
 ---
 

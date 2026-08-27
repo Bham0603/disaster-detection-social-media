@@ -1,0 +1,47 @@
+# =============================================================================
+# Text Preprocessing Configuration — Crisis Informatics Pipeline
+# =============================================================================
+# Controls all text cleaning, tokenization, and normalization strategies.
+# Preserves critical crisis information (locations, casualty counts, keywords)
+# while standardizing platform noise (URLs, mentions, elongations).
+# =============================================================================
+
+preprocessing:
+  # --- Unicode & Encoding ---
+  normalize_unicode: true
+  unicode_form: "NFKC"               # NFKC | NFC | NFD | NFKD
+
+  # --- HTML Entities ---
+  normalize_html: true               # Unescape &amp;, &lt;, &gt;, &quot;, &#39;, etc.
+
+  # --- URLs ---
+  replace_urls: true
+  url_token: "<URL>"                 # Token replacing http://, https://, www.* links
+
+  # --- Mentions ---
+  replace_mentions: true
+  mention_token: "<USER>"            # Token replacing @username handles
+
+  # --- Hashtags ---
+  hashtag_mode: "segment"            # segment | keep_hash | strip_hash | replace_token
+  split_camel_case: true             # #NepalEarthquake -> "Nepal Earthquake"
+  hashtag_token: "<HASHTAG>"         # Used only if hashtag_mode is 'replace_token'
+
+  # --- Emojis ---
+  emoji_mode: "preserve"             # preserve | demojize | replace_token | remove
+  emoji_token: "<EMOJI>"             # Used only if emoji_mode is 'replace_token'
+
+  # --- Repeated Characters ---
+  normalize_repeated_chars: true     # Compress elongated character repetitions
+  max_repeated_chars: 2              # "sooooo" -> "soo", "heeeelp" -> "heelp"
+
+  # --- Punctuation ---
+  normalize_punctuation: true        # Compress excessive repeated punctuation
+  max_punct_repeats: 1               # "????!!!!" -> "?!"
+  normalize_quotes_dashes: true      # Standardize smart quotes (‘’, “”) and em-dashes
+
+  # --- Whitespace & Layout ---
+  normalize_whitespace: true         # Collapse multi-spaces, tabs, newlines to single space
+
+  # --- Casing ---
+  lowercase: false                   # Preserve case for cased transformers / NER; set true for uncased
