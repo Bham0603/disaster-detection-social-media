@@ -14,8 +14,16 @@ Usage:
 from __future__ import annotations
 
 import importlib
+import os
 import platform
 import sys
+
+# Force UTF-8 output on Windows consoles
+if os.name == "nt":
+    try:
+        sys.stdout.reconfigure(encoding="utf-8")
+    except Exception:
+        pass
 
 
 def check_python_version() -> None:
@@ -24,9 +32,9 @@ def check_python_version() -> None:
     major, minor = sys.version_info.major, sys.version_info.minor
     print(f"Python version: {version}")
     if major < 3 or (major == 3 and minor < 10):
-        print("  ⚠ WARNING: Python 3.10+ is recommended. You have {major}.{minor}.")
+        print(f"  [WARN] Python 3.10+ is recommended. You have {major}.{minor}.")
     else:
-        print(f"  ✓ Python {major}.{minor} meets the minimum requirement (3.10+).")
+        print(f"  [OK] Python {major}.{minor} meets the minimum requirement (3.10+).")
 
 
 def check_pytorch() -> None:
@@ -47,12 +55,12 @@ def check_pytorch() -> None:
                 mem_total = torch.cuda.get_device_properties(i).total_mem
                 mem_total_gb = mem_total / (1024 ** 3)
                 print(f"  GPU {i}: {name} ({mem_total_gb:.1f} GB)")
-            print("  ✓ CUDA is available and working.")
+            print("  [OK] CUDA is available and working.")
         else:
-            print("  ⚠ CUDA is NOT available. Training will use CPU (much slower).")
+            print("  [WARN] CUDA is NOT available. Training will use CPU (much slower).")
             print("    Check: NVIDIA driver installed? PyTorch CUDA build installed?")
     except ImportError:
-        print("\n✗ PyTorch is NOT installed.")
+        print("\n[FAIL] PyTorch is NOT installed.")
         print("  Install it from: https://pytorch.org/get-started/locally/")
 
 
@@ -67,9 +75,9 @@ def check_system_ram() -> None:
         available_gb = ram.available / (1024 ** 3)
         print(f"System RAM: {total_gb:.1f} GB total, {available_gb:.1f} GB available")
         if total_gb < 12:
-            print("  ⚠ WARNING: Less than 12 GB total RAM. Large datasets may cause issues.")
+            print("  [WARN] Less than 12 GB total RAM. Large datasets may cause issues.")
         else:
-            print("  ✓ Sufficient RAM for this project.")
+            print("  [OK] Sufficient RAM for this project.")
     except ImportError:
         # psutil is optional; use platform-specific fallback
         print("System RAM: (install 'psutil' for detailed info)")
@@ -129,9 +137,9 @@ def check_library_versions() -> None:
         try:
             mod = importlib.import_module(import_name)
             version = getattr(mod, "__version__", "installed (version unknown)")
-            print(f"  {display_name:<20} {version:<20} ✓")
+            print(f"  {display_name:<20} {version:<20} [OK]")
         except ImportError:
-            print(f"  {display_name:<20} {'NOT INSTALLED':<20} ✗")
+            print(f"  {display_name:<20} {'NOT INSTALLED':<20} [FAIL]")
 
 
 def check_os_info() -> None:
