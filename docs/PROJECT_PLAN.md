@@ -1,0 +1,250 @@
+# Project Plan — AI-Based Disaster Detection from Social Media
+
+## Overview
+
+This document describes all planned development phases. Each phase builds
+incrementally on the previous one. No phase should be started until the
+preceding phase is complete and verified.
+
+---
+
+## Phase 1 — Project Foundation
+
+**Goal**: Set up the project skeleton, documentation, environment, and dataset plan.
+
+**Deliverables**:
+- Directory structure
+- README.md, PROJECT_PLAN.md, ARCHITECTURE.md, DATASET_PLAN.md, DEVELOPMENT_GUIDE.md
+- requirements.txt, .gitignore, .env.example
+- Environment verification script (`scripts/check_environment.py`)
+- Minimal test suite (`tests/test_environment.py`)
+- Git repository initialized
+
+**Status**: ✅ Complete
+
+---
+
+## Phase 2 — Dataset Acquisition and Exploratory Data Analysis
+
+**Goal**: Download, load, and thoroughly explore the primary dataset.
+
+**Tasks**:
+- Download CrisisBench dataset (via Hugging Face or direct download)
+- Load data into Pandas DataFrames
+- Verify data integrity (missing values, duplicates, encoding issues)
+- Compute class distributions for all label columns
+- Analyze tweet lengths, vocabulary size, common terms
+- Produce EDA visualizations (class balance bar charts, word clouds, length histograms)
+- Document findings in a Jupyter notebook (`notebooks/01_eda.ipynb`)
+- Save cleaned dataset to `data/processed/`
+
+**Key Questions**:
+- Are classes severely imbalanced? What resampling strategy is needed?
+- Are tweet texts fully available, or only tweet IDs requiring hydration?
+- What is the effective vocabulary size?
+
+---
+
+## Phase 3 — Text Preprocessing
+
+**Goal**: Build a robust, reusable text preprocessing pipeline for social-media text.
+
+**Tasks**:
+- Implement preprocessing functions in `src/preprocessing/`
+  - URL removal
+  - @mention normalization
+  - Hashtag segmentation / retention strategies
+  - Emoji handling (remove vs. convert to text)
+  - Lowercasing, punctuation handling
+  - Contraction expansion
+  - Optional stopword removal
+  - Tokenization (for classical ML)
+- Create preprocessing configuration (toggle features on/off)
+- Apply preprocessing to the dataset and save to `data/processed/`
+- Verify preprocessing quality with before/after examples
+- Unit tests for preprocessing functions
+
+---
+
+## Phase 4 — Classical ML Baseline
+
+**Goal**: Establish baseline performance using traditional ML models.
+
+**Tasks**:
+- Feature extraction: TF-IDF, count vectors, optional n-grams
+- Train classifiers: Logistic Regression, SVM, Random Forest, Naive Bayes
+- Evaluate on the informativeness task (binary: informative vs. not)
+- Evaluate on the humanitarian task (multi-class)
+- Compute metrics: accuracy, precision, recall, F1 (macro/weighted), confusion matrix
+- Hyperparameter tuning via cross-validation (GridSearchCV or RandomizedSearchCV)
+- Document results in a notebook and save to `outputs/reports/`
+- Save best models to `outputs/models/`
+
+**Expected Outcome**: A solid baseline (likely ~0.75–0.85 F1) against which
+transformer models will be compared.
+
+---
+
+## Phase 5 — Transformer-Based Disaster Detection
+
+**Goal**: Train a transformer model for binary disaster detection (informative vs. not).
+
+**Tasks**:
+- Select a lightweight pre-trained model (e.g., `distilbert-base-uncased` or
+  `bert-base-uncased` if VRAM permits)
+- Implement a training script with Hugging Face Trainer
+- Configure for 4 GB VRAM: small batch size (8–16), gradient accumulation,
+  FP16 mixed precision
+- Train/validate/test splits
+- Evaluate: accuracy, precision, recall, F1, confusion matrix, ROC-AUC
+- Compare against Phase 4 baselines
+- Save trained model and training logs
+
+**Hardware considerations**:
+- Batch size ≤ 16 (likely 8)
+- Max sequence length: 128 tokens (tweets are short)
+- Mixed-precision training via `accelerate`
+- Monitor GPU memory usage
+
+---
+
+## Phase 6 — Disaster Type and Humanitarian Classification
+
+**Goal**: Extend the transformer model to multi-class classification tasks.
+
+**Tasks**:
+- Fine-tune for disaster-type classification (flood, earthquake, wildfire, etc.)
+- Fine-tune for humanitarian category classification
+- Experiment with multi-task learning (shared encoder, task-specific heads)
+- Evaluate per-class performance; address class imbalance
+- Compare single-task vs. multi-task performance
+
+---
+
+## Phase 7 — Severity / Urgency Analysis
+
+**Goal**: Estimate severity or urgency from post text.
+
+**Tasks**:
+- Define severity scale (if not in dataset labels, derive from humanitarian
+  categories or annotate a subset)
+- Train a severity classifier or regressor
+- Evaluate severity predictions
+- Explore keyword/rule-based urgency heuristics as a complement
+
+---
+
+## Phase 8 — Location Extraction
+
+**Goal**: Extract geographic information from post text.
+
+**Tasks**:
+- Named Entity Recognition (NER) for location entities
+- Use a pre-trained NER model (e.g., spaCy or a HF NER model)
+- Fine-tune on disaster-specific location mentions if needed
+- Geocode extracted locations (optional — may use simple lookup tables)
+- Evaluate NER performance on disaster-domain text
+
+---
+
+## Phase 9 — Image Analysis
+
+**Goal**: Classify disaster images for damage assessment.
+
+**Tasks**:
+- Load CrisisMMD image data
+- Fine-tune a lightweight CNN or Vision Transformer (e.g., MobileNetV3, EfficientNet-B0)
+- Tasks: informativeness, damage severity (from CrisisMMD annotations)
+- Evaluate image-only classification performance
+- Handle 4 GB VRAM constraint with small batch sizes and image resizing
+
+---
+
+## Phase 10 — Multimodal Fusion
+
+**Goal**: Combine text and image analysis for improved predictions.
+
+**Tasks**:
+- Design a multimodal architecture (e.g., late fusion: concatenate text and
+  image embeddings before a classification head)
+- Train on CrisisMMD multimodal data
+- Compare multimodal vs. text-only vs. image-only performance
+- Document fusion strategy and results
+
+---
+
+## Phase 11 — Incident Clustering
+
+**Goal**: Group related posts into coherent disaster incidents.
+
+**Tasks**:
+- Generate text embeddings using the trained transformer
+- Cluster embeddings (e.g., DBSCAN, HDBSCAN, or agglomerative clustering)
+- Evaluate cluster quality (silhouette score, manual inspection)
+- Temporal clustering: group posts by time window + content similarity
+- Produce incident summaries per cluster
+
+---
+
+## Phase 12 — Dashboard
+
+**Goal**: Build an interactive monitoring dashboard.
+
+**Tasks**:
+- Streamlit-based dashboard
+- SQLite backend for storing processed results
+- Views: recent posts, disaster type distribution, severity heatmap,
+  location map, incident clusters
+- Real-time or batch-refresh modes
+- User can input custom text for live classification
+
+---
+
+## Phase 13 — Social-Media / API Ingestion
+
+**Goal**: Ingest and process recent/live social-media data.
+
+**Tasks**:
+- FastAPI endpoint for submitting posts
+- Twitter/X API integration (if API access available) or RSS/web scraping fallback
+- Streaming pipeline: ingest → preprocess → classify → store → display
+- Rate limiting and error handling
+
+---
+
+## Phase 14 — Evaluation and Experiments
+
+**Goal**: Comprehensive evaluation and ablation studies.
+
+**Tasks**:
+- Consolidate all evaluation results across phases
+- Ablation studies: preprocessing variants, model sizes, fusion strategies
+- Cross-dataset generalization (train on CrisisBench, test on held-out events)
+- Explainability: attention visualization, LIME/SHAP for classical models
+- Statistical significance tests where appropriate
+- Generate final comparison tables and figures
+
+---
+
+## Phase 15 — Final Documentation and Deployment
+
+**Goal**: Polish documentation, package the system, and prepare for submission.
+
+**Tasks**:
+- Final README with complete instructions
+- Project report (academic format)
+- Architecture diagrams
+- Reproducibility checklist
+- Docker packaging (optional)
+- Demo video / screenshots
+- Final Git cleanup (tags, changelog)
+
+---
+
+## Decision Log
+
+| Date | Decision | Rationale |
+|---|---|---|
+| 2026-08-28 | CrisisBench as primary dataset | Largest consolidated crisis benchmark (~166K tweets); unified labels; standard splits; includes CrisisMMD data for multimodal extension |
+| 2026-08-28 | Target RTX 3050 4GB VRAM | Hardware constraint of development machine; drives model and batch-size choices |
+| 2026-08-28 | Phase-by-phase incremental development | Ensures each component is verified before building the next; reduces integration risk |
