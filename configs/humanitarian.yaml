@@ -1,0 +1,50 @@
+dataset:
+  task: "humanitarian"
+  text_column: "text_processed"
+  label_column: "class_label"
+  label_mapping:
+    not_humanitarian: 0
+    donation_and_volunteering: 1
+    requests_or_needs: 2
+    sympathy_and_support: 3
+    infrastructure_and_utilities_damage: 4
+    affected_individual: 5
+    caution_and_advice: 6
+    injured_or_dead_people: 7
+    response_efforts: 8
+    missing_and_found_people: 9
+    displaced_and_evacuations: 10
+  processed_data_dir: "data/processed"
+
+model:
+  model_name: "distilbert-base-uncased"
+  max_seq_length: 128
+  num_labels: 11
+
+training:
+  per_device_train_batch_size: 16
+  per_device_eval_batch_size: 32
+  gradient_accumulation_steps: 2
+  learning_rate: 2.0e-5
+  weight_decay: 0.01
+  num_train_epochs: 3
+  warmup_ratio: 0.1
+  lr_scheduler_type: "linear"
+  fp16: true
+  eval_strategy: "epoch"
+  save_strategy: "epoch"
+  save_total_limit: 1
+  load_best_model_at_end: true
+  metric_for_best_model: "macro_f1"
+  greater_is_better: true
+  seed: 42
+  logging_steps: 100
+  dataloader_num_workers: 0
+  early_stopping_patience: 2
+  use_class_weights: true
+
+outputs:
+  checkpoint_dir: "outputs/models/humanitarian_checkpoints"
+  best_model_dir: "outputs/models/humanitarian_transformer_best"
+  figures_dir: "outputs/figures"
+  reports_dir: "outputs/reports"

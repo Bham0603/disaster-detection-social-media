@@ -1,0 +1,117 @@
+# Phase 7 Configuration for Severity and Urgency Scoring Framework
+
+# ---------------------------------------------------------
+# SIGNAL EXTRACTION
+# ---------------------------------------------------------
+keywords:
+  emergency:
+    - "help"
+    - "trapped"
+    - "urgent"
+    - "need rescue"
+    - "emergency"
+    - "911"
+    - "dying"
+    - "save us"
+  damage:
+    - "collapsed"
+    - "destroyed"
+    - "washed away"
+    - "shattered"
+    - "rubble"
+    - "leveled"
+    - "devastated"
+  danger:
+    - "evacuate immediately"
+    - "seek shelter"
+    - "life-threatening"
+    - "flee"
+    - "run for your life"
+    - "incoming"
+
+regex_patterns:
+  casualty:
+    # Captures things like "10 dead", "3 fatalities", "two deaths"
+    # Note: numbers can be digits or words (simplified regex)
+    - "(?i)(\\d+|one|two|three|four|five|six|seven|eight|nine|ten)\\s+(people\\s+)?(dead|killed|fatalities|deaths|lives lost|passed away)"
+  injury:
+    - "(?i)(\\d+|one|two|three|four|five|six|seven|eight|nine|ten)\\s+(people\\s+)?(injured|hurt|wounded|hospitalized)"
+  missing:
+    - "(?i)(\\d+|one|two|three|four|five|six|seven|eight|nine|ten)\\s+(people\\s+)?(missing|unaccounted for)"
+  evacuation:
+    - "(?i)(\\d+|one|two|three|four|five|six|seven|eight|nine|ten)\\s+(people\\s+)?(evacuated|displaced|rescued)"
+
+# ---------------------------------------------------------
+# SEVERITY SCORING (0-100)
+# ---------------------------------------------------------
+severity:
+  # If a post is classified as "not_informative", cap its severity
+  not_informative_cap: 30
+
+  # Base scores derived directly from Phase 6 Humanitarian Classification
+  base_scores:
+    injured_or_dead_people: 75
+    displaced_and_evacuations: 65
+    missing_and_found_people: 70
+    infrastructure_and_utilities_damage: 50
+    requests_or_needs: 45
+    affected_individual: 40
+    caution_and_advice: 30
+    response_efforts: 30
+    donation_and_volunteering: 15
+    sympathy_and_support: 10
+    not_humanitarian: 5
+
+  # Multipliers based on model confidence (0.0 - 1.0)
+  # High confidence boosts base score, low confidence pulls it down slightly
+  confidence_multiplier:
+    high_threshold: 0.8
+    low_threshold: 0.5
+    high_boost: 1.1
+    low_penalty: 0.9
+
+  # Additive boosts for lexical/numeric signals found in text
+  signal_boosts:
+    casualty_count_gt_0: 25   # Extracted > 0 casualties
+    injury_count_gt_0: 15     # Extracted > 0 injuries
+    missing_count_gt_0: 15    # Extracted > 0 missing
+    evacuation_count_gt_0: 10 # Extracted > 0 evacuated
+    has_damage_keywords: 10   # Found damage keywords
+
+  # Levels mapping
+  levels:
+    low: [0, 33]
+    moderate: [34, 66]
+    high: [67, 100]
+
+# ---------------------------------------------------------
+# URGENCY SCORING (0-100)
+# ---------------------------------------------------------
+urgency:
+  not_informative_cap: 30
+
+  # Base urgency derived directly from Phase 6
+  base_scores:
+    requests_or_needs: 65
+    injured_or_dead_people: 60
+    missing_and_found_people: 80
+    displaced_and_evacuations: 55
+    response_efforts: 40
+    caution_and_advice: 30
+    infrastructure_and_utilities_damage: 40
+    affected_individual: 30
+    donation_and_volunteering: 10
+    sympathy_and_support: 5
+    not_humanitarian: 5
+
+  # Additive boosts for signals
+  signal_boosts:
+    has_emergency_keywords: 35
+    has_danger_keywords: 20
+    casualty_count_gt_0: 15
+    missing_count_gt_0: 25
+
+  levels:
+    normal: [0, 33]
+    important: [34, 66]
+    emergency: [67, 100]

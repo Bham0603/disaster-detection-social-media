@@ -113,6 +113,7 @@ def load_ml_splits(
                     f"Run 'python src/preprocessing/process_dataset.py' to generate processed datasets."
                 )
         else:
+            print(f"Reading {file_path}...")
             split_dfs[s] = pd.read_csv(
                 file_path,
                 sep="\t",
@@ -120,6 +121,7 @@ def load_ml_splits(
                 keep_default_na=False,
                 encoding="utf-8",
             )
+            print(f"Read {file_path} successfully!")
 
     # 2. Validate columns and filter unusable rows
     cleaned_splits: dict[str, pd.DataFrame] = {}
