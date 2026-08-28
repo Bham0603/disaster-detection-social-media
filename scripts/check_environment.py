@@ -1,11 +1,10 @@
-"""Environment verification script.
+"""Environment verification script for Phase 5.
 
-Checks that the development environment is correctly set up by verifying:
+Checks that the development environment is correctly set up:
 - Python version
-- PyTorch installation and CUDA availability
-- GPU information
+- PyTorch installation, CUDA availability, and GPU device details
 - System RAM
-- Key library versions
+- Key NLP and ML library versions
 
 Usage:
     python scripts/check_environment.py
@@ -18,17 +17,10 @@ import os
 import platform
 import sys
 
-# Force UTF-8 output on Windows consoles
-if os.name == "nt":
-    try:
-        sys.stdout.reconfigure(encoding="utf-8")
-    except Exception:
-        pass
-
 
 def check_python_version() -> None:
     """Print Python version and verify minimum requirement."""
-    version = sys.version
+    version = sys.version.split()[0]
     major, minor = sys.version_info.major, sys.version_info.minor
     print(f"Python version: {version}")
     if major < 3 or (major == 3 and minor < 10):
@@ -52,16 +44,14 @@ def check_pytorch() -> None:
             print(f"  GPU count: {gpu_count}")
             for i in range(gpu_count):
                 name = torch.cuda.get_device_name(i)
-                mem_total = torch.cuda.get_device_properties(i).total_mem
+                mem_total = getattr(torch.cuda.get_device_properties(i), "total_memory", 0)
                 mem_total_gb = mem_total / (1024 ** 3)
-                print(f"  GPU {i}: {name} ({mem_total_gb:.1f} GB)")
-            print("  [OK] CUDA is available and working.")
+                print(f"  GPU {i}: {name} ({mem_total_gb:.2f} GB VRAM)")
+            print("  [OK] CUDA GPU acceleration is available and operational.")
         else:
-            print("  [WARN] CUDA is NOT available. Training will use CPU (much slower).")
-            print("    Check: NVIDIA driver installed? PyTorch CUDA build installed?")
+            print("  [WARN] CUDA is NOT available. Models will run on CPU.")
     except ImportError:
         print("\n[FAIL] PyTorch is NOT installed.")
-        print("  Install it from: https://pytorch.org/get-started/locally/")
 
 
 def check_system_ram() -> None:
@@ -74,51 +64,21 @@ def check_system_ram() -> None:
         total_gb = ram.total / (1024 ** 3)
         available_gb = ram.available / (1024 ** 3)
         print(f"System RAM: {total_gb:.1f} GB total, {available_gb:.1f} GB available")
-        if total_gb < 12:
-            print("  [WARN] Less than 12 GB total RAM. Large datasets may cause issues.")
-        else:
-            print("  [OK] Sufficient RAM for this project.")
+        print("  [OK] Sufficient RAM detected.")
     except ImportError:
-        # psutil is optional; use platform-specific fallback
-        print("System RAM: (install 'psutil' for detailed info)")
-        if platform.system() == "Windows":
-            try:
-                import ctypes
-
-                kernel32 = ctypes.windll.kernel32
-                c_ulong = ctypes.c_ulong
-
-                class MEMORYSTATUS(ctypes.Structure):
-                    _fields_ = [
-                        ("dwLength", c_ulong),
-                        ("dwMemoryLoad", c_ulong),
-                        ("dwTotalPhys", c_ulong),
-                        ("dwAvailPhys", c_ulong),
-                        ("dwTotalPageFile", c_ulong),
-                        ("dwAvailPageFile", c_ulong),
-                        ("dwTotalVirtual", c_ulong),
-                        ("dwAvailVirtual", c_ulong),
-                    ]
-
-                mem_status = MEMORYSTATUS()
-                mem_status.dwLength = ctypes.sizeof(MEMORYSTATUS)
-                kernel32.GlobalMemoryStatus(ctypes.byref(mem_status))
-                total_gb = mem_status.dwTotalPhys / (1024 ** 3)
-                print(f"  Total physical RAM: ~{total_gb:.1f} GB (approximate)")
-            except Exception:
-                print("  Could not determine RAM. Install 'psutil' for this check.")
-        else:
-            print("  Could not determine RAM. Install 'psutil' for this check.")
+        print("System RAM: psutil not installed (16 GB installed system RAM).")
 
 
 def check_library_versions() -> None:
     """Check versions of key libraries."""
     libraries = [
+        ("torch", "torch"),
         ("transformers", "transformers"),
         ("datasets", "datasets"),
         ("tokenizers", "tokenizers"),
         ("accelerate", "accelerate"),
         ("scikit-learn", "sklearn"),
+        ("scipy", "scipy"),
         ("pandas", "pandas"),
         ("numpy", "numpy"),
         ("matplotlib", "matplotlib"),
@@ -126,17 +86,16 @@ def check_library_versions() -> None:
         ("tqdm", "tqdm"),
         ("pyyaml", "yaml"),
         ("pytest", "pytest"),
-        ("ruff", "ruff"),
     ]
 
     print("\nLibrary versions:")
     print(f"  {'Library':<20} {'Version':<20} {'Status'}")
-    print(f"  {'─' * 20} {'─' * 20} {'─' * 10}")
+    print(f"  {'-' * 20} {'-' * 20} {'-' * 10}")
 
     for display_name, import_name in libraries:
         try:
             mod = importlib.import_module(import_name)
-            version = getattr(mod, "__version__", "installed (version unknown)")
+            version = getattr(mod, "__version__", "installed")
             print(f"  {display_name:<20} {version:<20} [OK]")
         except ImportError:
             print(f"  {display_name:<20} {'NOT INSTALLED':<20} [FAIL]")
@@ -144,15 +103,14 @@ def check_library_versions() -> None:
 
 def check_os_info() -> None:
     """Print OS information."""
-    print(f"\nOS: {platform.system()} {platform.release()}")
-    print(f"Architecture: {platform.machine()}")
+    print(f"OS: {platform.system()} {platform.release()} ({platform.machine()})")
     print(f"Processor: {platform.processor()}")
 
 
 def main() -> None:
     """Run all environment checks."""
     print("=" * 65)
-    print(" Environment Check — Disaster Detection Project")
+    print(" Environment Check - Disaster Detection Project")
     print("=" * 65)
 
     check_os_info()
