@@ -1,0 +1,23 @@
+# Phase 9 Image Damage Severity Configuration
+
+model_name: "mobilenet_v3_small"
+pretrained: true
+num_classes: 3
+image_size: 224
+
+# Training hyperparameters
+# Adjusted for 4GB VRAM
+batch_size: 32
+num_workers: 0  # 0 is safe for Windows multiprocessing
+learning_rate: 0.001
+weight_decay: 1e-4
+epochs: 15
+early_stopping_patience: 3
+
+# Data paths
+manifest_path: "data/processed/phase9_image_manifest.csv"
+output_dir: "outputs/models/image_damage_best"
+
+# Class weights
+use_class_weights: true
+random_seed: 42

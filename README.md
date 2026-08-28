@@ -114,8 +114,8 @@ See [DATASET_SOURCES.md](docs/DATASET_SOURCES.md) and [dataset_report.md](output
 | 4 | Classical ML Baseline | ✅ Complete |
 | 5 | Transformer-based Disaster Detection | ⬜ Pending |
 | 6 | Disaster Type & Humanitarian Classification | ⬜ Pending |
-| 7 | Severity/Urgency Analysis | ⬜ Pending |
-| 8 | Location Extraction | ⬜ Pending |
+| 7 | Severity/Urgency Analysis | ✅ Complete |
+| 8 | Location Extraction | ✅ Complete |
 | 9 | Image Analysis | ⬜ Pending |
 | 10 | Multimodal Fusion | ⬜ Pending |
 | 11 | Incident Clustering | ⬜ Pending |

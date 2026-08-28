@@ -143,22 +143,20 @@ preceding phase is complete and verified.
 
 **Goal**: Extract geographic information from post text.
 
-**Tasks**:
-- Named Entity Recognition (NER) for location entities
-- Use a pre-trained NER model (e.g., spaCy or a HF NER model)
-- Fine-tune on disaster-specific location mentions if needed
-- Geocode extracted locations (optional — may use simple lookup tables)
-- Evaluate NER performance on disaster-domain text
+**Deliverables**:
+- NER module (`src/location/ner_extractor.py`) using `dslim/bert-base-NER`
+- Offline gazetteer validation and geocoding (`src/location/gazetteer.py`, `src/location/geocoder.py`)
+- Full extraction pipeline runner (`scripts/run_location_extraction.py`)
+- Extracted results and analysis report (`outputs/reports/phase8_location_report.md`)
+- Analysis notebook (`notebooks/08_location_analysis.ipynb`)
+
+**Status**: ✅ Complete
 
 ---
 
-## Phase 9 — Image Analysis
-
-**Goal**: Classify disaster images for damage assessment.
-
-**Tasks**:
-- Load CrisisMMD image data
-- Fine-tune a lightweight CNN or Vision Transformer (e.g., MobileNetV3, EfficientNet-B0)
+## Phase 9: Image Analysis [COMPLETED]
+- **Goal**: Implement disaster image classification for damage severity using CrisisMMD.
+- **Approach**: Fine-tune a lightweight CNN (e.g., MobileNetV3) for damage severity.
 - Tasks: informativeness, damage severity (from CrisisMMD annotations)
 - Evaluate image-only classification performance
 - Handle 4 GB VRAM constraint with small batch sizes and image resizing

@@ -124,7 +124,8 @@
 - Multimodal fusion: concatenation of text + image embeddings → shared classifier
 
 ### Post-Processing
-- **NER**: spaCy or HF NER model for location entity extraction
+- **NER**: `dslim/bert-base-NER` (Hugging Face) for extracting LOC entities.
+- **Geocoding**: `geonamescache` for offline country/city validation and bounding/coordinate heuristics.
 - **Clustering**: DBSCAN/HDBSCAN on text embeddings, optionally combined with
   temporal features
 
