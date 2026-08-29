@@ -1,0 +1,11 @@
+paths:
+  incident_data: "outputs/incident_clusters.csv"
+map:
+  default_center: [20.0, 0.0]
+  default_zoom: 2
+  max_zoom: 18
+  tiles: "OpenStreetMap"
+ui:
+  page_title: "AI Disaster Monitoring"
+  page_icon: "🌍"
+  layout: "wide"

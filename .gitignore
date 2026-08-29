@@ -98,3 +98,9 @@ logs/
 wandb/
 mlruns/
 .cache/
+
+# Live Data
+data/live/raw/
+data/live/normalized/
+data/live/incidents.db
+

@@ -203,19 +203,23 @@ preceding phase is complete and verified.
 
 ---
 
-## Phase 13 — Social-Media / API Ingestion
+### Phase 13: Live Social-Media Ingestion ✅ Complete
 
-**Goal**: Ingest and process recent/live social-media data.
+**Objective:** Add continuous real-time data ingestion pipelines, connect them to the AI modules, and store aggregated incident updates.
 
-**Tasks**:
-- FastAPI endpoint for submitting posts
-- Twitter/X API integration (if API access available) or RSS/web scraping fallback
-- Streaming pipeline: ingest → preprocess → classify → store → display
-- Rate limiting and error handling
+- [x] Create provider adapters (X, Bluesky API).
+- [x] Standardize data models (Pydantic).
+- [x] Implement robust deduplication hashing.
+- [x] Wrap existing machine learning models into a `LiveProcessor`.
+- [x] Implement `IncidentAssigner` (Semantic matching, Thresholds, Updates).
+- [x] Create SQLite persistence layer for incidents.
+- [x] Implement Poller scheduling and runner scripts.
+- [x] Integrate SQLite backend into Streamlit dashboard.
+- [x] Test provider logic and simulation scripts.
 
 ---
 
-## Phase 14 — Evaluation and Experiments
+### Phase 14: Evaluation & Experiments ⬜ Pending
 
 **Goal**: Comprehensive evaluation and ablation studies.
 

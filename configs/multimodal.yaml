@@ -1,0 +1,27 @@
+model:
+  text_encoder: "distilbert-base-uncased"
+  image_encoder: "efficientnet_b0"
+  image_pretrained_path: "outputs/models/image_damage_best/best_model.pth"
+  text_embedding_dim: 768
+  image_embedding_dim: 1280
+  projection_dim: 256
+  fusion_hidden_dim: 256
+  dropout: 0.3
+  modality_dropout_prob: 0.1
+  num_classes: 3
+
+training:
+  batch_size: 16
+  gradient_accumulation_steps: 2
+  learning_rate: 5e-5
+  weight_decay: 0.01
+  epochs: 10
+  early_stopping_patience: 3
+  seed: 42
+  mixed_precision: true
+
+paths:
+  manifest: "data/processed/phase10_multimodal_manifest.csv"
+  output_dir: "outputs/models/multimodal_best"
+  figures_dir: "outputs/figures"
+  reports_dir: "outputs/reports"
