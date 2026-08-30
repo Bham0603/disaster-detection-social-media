@@ -1,9 +1,9 @@
 import pytest
-from datetime import datetime
+from datetime import datetime, timezone
 from src.live.schema import NormalizedPost
 
 def test_normalized_post_schema():
-    now = datetime.utcnow()
+    now = datetime.now(timezone.utc)
     post = NormalizedPost(
         post_id="test_1",
         source="x",

@@ -22,9 +22,9 @@ def test_incident_provider_load(tmp_path):
     
     assert not df.empty
     assert len(df) == 2
-    # Verify missing fields filled
-    assert df.loc[0, 'confidence'] == 0.0
-    assert df.loc[1, 'humanitarian_category'] == 'Unknown'
+    # Verify missing fields are preserved as nulls
+    assert pd.isna(df.loc[0, 'confidence'])
+    assert pd.isna(df.loc[1, 'humanitarian_category'])
     
     # Check geocoding triggered on valid coords
     assert 'country' in df.columns

@@ -15,6 +15,6 @@ def render_table(df):
     
     st.dataframe(
         df[cols],
-        use_container_width=True,
+        width="stretch",
         hide_index=True
     )

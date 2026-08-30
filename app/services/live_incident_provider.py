@@ -1,32 +1,38 @@
 import sqlite3
 import pandas as pd
 import os
-import yaml
-from datetime import datetime
+import logging
+
+from app.services.incident_contract import (
+    empty_incident_dataframe,
+    normalize_incident_dataframe,
+)
+
+
+logger = logging.getLogger(__name__)
 
 def load_live_incidents(db_path="data/live/incidents.db"):
     if not os.path.exists(db_path):
-        return pd.DataFrame()
-        
+        return empty_incident_dataframe()
+
     try:
-        # Load from SQLite
-        conn = sqlite3.connect(db_path)
-        query = "SELECT * FROM incidents WHERE status = 'ACTIVE' OR status = 'QUIET'"
-        df = pd.read_sql_query(query, conn)
-        conn.close()
-        
-        if df.empty:
-            return pd.DataFrame()
-            
-        # Ensure columns exist in case of older sqlite DBs before migration
-        for col in ['latitude', 'longitude', 'country', 'region']:
-            if col not in df.columns:
-                df[col] = None
-                
-        df['state'] = df['region'] # Map region to state for the dashboard map
-        df['representative_post'] = df['representative_text'] # map column name
-        
-        return df
+        with sqlite3.connect(db_path) as conn:
+            tables = pd.read_sql_query(
+                "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'incidents'",
+                conn,
+            )
+            if tables.empty:
+                return empty_incident_dataframe()
+            raw_incidents = pd.read_sql_query("SELECT * FROM incidents", conn)
+
+        # Older databases should still obey the live dashboard's active/quiet
+        # view when they contain a status column.  If they predate that column,
+        # retain the available records rather than failing the dashboard.
+        if "status" in raw_incidents.columns:
+            active_statuses = raw_incidents["status"].astype("string").str.upper()
+            raw_incidents = raw_incidents.loc[active_statuses.isin({"ACTIVE", "QUIET"})]
+
+        return normalize_incident_dataframe(raw_incidents)
     except Exception as e:
-        print(f"Error loading live incidents: {e}")
-        return pd.DataFrame()
+        logger.warning("Error loading live incidents from %s: %s", db_path, e)
+        return empty_incident_dataframe()

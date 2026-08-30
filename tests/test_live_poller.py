@@ -1,4 +1,5 @@
 import pytest
+from datetime import datetime
 from unittest.mock import MagicMock, patch
 from src.live.poller import LivePoller
 
@@ -12,7 +13,7 @@ def mock_config():
     }
 
 @patch('src.live.poller.LiveProcessor')
-@patch('src.live.providers.bluesky.BlueskyProvider')
+@patch('src.live.poller.BlueskyProvider')
 def test_poller_run_cycle(mock_provider_class, mock_processor_class, mock_config):
     # Mock Provider
     mock_provider = mock_provider_class.return_value
@@ -28,7 +29,7 @@ def test_poller_run_cycle(mock_provider_class, mock_processor_class, mock_config
         'language': 'en', 'post_url': '', 'media_urls': [], 
         'is_repost': False, 'raw_payload_reference': {}
     }
-    mock_post.created_at = "2023-10-01T12:00:00"
+    mock_post.created_at = datetime.fromisoformat("2023-10-01T12:00:00+00:00")
     
     mock_provider.fetch_posts.return_value = [mock_post]
     

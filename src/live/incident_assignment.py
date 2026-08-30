@@ -45,9 +45,11 @@ class IncidentAssigner:
             
             if level_map.get(post['severity_level'], 0) > level_map.get(inc['severity_level'], 0):
                 inc['severity_level'] = post['severity_level']
+                inc['severity_score'] = post.get('severity_score')
                 
             if level_map.get(post['urgency_level'], 0) > level_map.get(inc['urgency_level'], 0):
                 inc['urgency_level'] = post['urgency_level']
+                inc['urgency_score'] = post.get('urgency_score')
                 
             if post['humanitarian'] != "not_humanitarian":
                 inc['humanitarian_category'] = post['humanitarian'] # Update to latest
@@ -82,7 +84,14 @@ class IncidentAssigner:
 
             # Update last activity
             # We assume events arrive somewhat chronologically.
-            inc_last = datetime.fromisoformat(inc['last_activity_at'])
+            inc_last = datetime.fromisoformat(inc['last_activity_at'].replace('Z', '+00:00'))
+            if inc_last.tzinfo is None:
+                from datetime import timezone
+                inc_last = inc_last.replace(tzinfo=timezone.utc)
+            if raw_post_created_at.tzinfo is None:
+                from datetime import timezone
+                raw_post_created_at = raw_post_created_at.replace(tzinfo=timezone.utc)
+
             if raw_post_created_at > inc_last:
                 inc['last_activity_at'] = raw_post_created_at.isoformat()
                 
@@ -108,7 +117,9 @@ class IncidentAssigner:
                 'region': post.get('region'),
                 'location_confidence': post.get('location_confidence'),
                 'locations_ranked': locs_ranked,
+                'severity_score': post.get('severity_score'),
                 'severity_level': post['severity_level'],
+                'urgency_score': post.get('urgency_score'),
                 'urgency_level': post['urgency_level'],
                 'confidence': post['info_conf'],
                 'post_count': 1,

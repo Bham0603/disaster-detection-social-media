@@ -1,7 +1,7 @@
 import time
 import logging
 from typing import Dict, Any, List
-from datetime import datetime
+from datetime import datetime, timezone
 
 from src.live.schema import NormalizedPost
 from src.live.database import LiveDatabase
@@ -101,12 +101,14 @@ class LivePoller:
         
     def _update_incident_status(self):
         active = self.db.get_active_incidents()
-        now = datetime.utcnow()
+        now = datetime.now(timezone.utc)
         active_hours = self.config.get('processing', {}).get('time_windows', {}).get('active_timeout_hours', 24)
         closed_days = self.config.get('processing', {}).get('time_windows', {}).get('closed_timeout_days', 7)
         
         for inc in active:
-            last_activity = datetime.fromisoformat(inc['last_activity_at'].replace('Z', '+00:00')).replace(tzinfo=None)
+            last_activity = datetime.fromisoformat(inc['last_activity_at'].replace('Z', '+00:00'))
+            if last_activity.tzinfo is None:
+                last_activity = last_activity.replace(tzinfo=timezone.utc)
             hours_diff = (now - last_activity).total_seconds() / 3600.0
             
             if hours_diff > (closed_days * 24):

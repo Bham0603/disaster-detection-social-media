@@ -14,7 +14,7 @@ def test_search_incidents(tmp_path):
     # Filter by severity
     res = provider.search_incidents({'severity_levels': ['high']})
     assert len(res) == 1
-    assert res.iloc[0]['incident_id'] == 1
+    assert str(res.iloc[0]['incident_id']) == '1'
     
     # Filter by confidence
     res = provider.search_incidents({'min_confidence': 0.5})

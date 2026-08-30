@@ -1,5 +1,6 @@
 import streamlit as st
 from app.services.incident_provider import IncidentProvider
+from app.services.incident_contract import normalize_incident_dataframe
 
 @st.cache_resource
 def get_cached_provider():
@@ -16,11 +17,11 @@ def load_all_incidents():
     Uses st.cache_data because it returns a DataFrame.
     """
     provider = get_cached_provider()
-    return provider.get_incidents()
+    return normalize_incident_dataframe(provider.get_incidents())
     
 def get_filtered_incidents(filters):
     """
     Filters the dataset based on dictionary of filters.
     """
     provider = get_cached_provider()
-    return provider.search_incidents(filters)
+    return normalize_incident_dataframe(provider.search_incidents(filters))

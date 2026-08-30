@@ -4,6 +4,8 @@ import yaml
 import reverse_geocoder as rg
 import os
 
+from app.services.incident_contract import normalize_incident_dataframe
+
 def load_config():
     config_path = "configs/dashboard.yaml"
     if not os.path.exists(config_path):
@@ -30,18 +32,6 @@ class IncidentProvider:
             
         df = pd.read_csv(self.data_path)
         
-        # Parse missing
-        if 'confidence' in df.columns:
-            df['confidence'] = df['confidence'].fillna(0.0)
-        if 'post_count' in df.columns:
-            df['post_count'] = df['post_count'].fillna(0)
-        if 'disaster_event' in df.columns:
-            df['disaster_event'] = df['disaster_event'].fillna('Unknown')
-        if 'humanitarian_category' in df.columns:
-            df['humanitarian_category'] = df['humanitarian_category'].fillna('Unknown')
-        else:
-            df['humanitarian_category'] = 'Unknown'
-            
         # Reverse geocode for country/region if coords exist
         if 'latitude' in df.columns and 'longitude' in df.columns:
             valid_coords = df.dropna(subset=['latitude', 'longitude']).copy()
@@ -56,10 +46,10 @@ class IncidentProvider:
                 df.loc[valid_coords.index, 'country'] = valid_coords['country']
                 df.loc[valid_coords.index, 'region'] = valid_coords['region']
                 
-        df['country'] = df.get('country', pd.Series(index=df.index)).fillna('Unknown')
-        df['region'] = df.get('region', pd.Series(index=df.index)).fillna('Unknown')
-        
-        self._df = df
+        # The dashboard contract retains unknown values as null.  In
+        # particular, no default numeric values are inserted for confidence,
+        # post count, severity, or urgency.
+        self._df = normalize_incident_dataframe(df)
         return self._df
         
     def get_incidents(self):
@@ -95,10 +85,12 @@ class IncidentProvider:
                 mask &= cat_mask
                 
         if filters.get('min_confidence') is not None:
-            mask &= df['confidence'] >= filters['min_confidence']
+            confidence = pd.to_numeric(df['confidence'], errors='coerce')
+            mask &= confidence.notna() & (confidence >= filters['min_confidence'])
             
         if filters.get('min_post_count') is not None:
-            mask &= df['post_count'] >= filters['min_post_count']
+            post_count = pd.to_numeric(df['post_count'], errors='coerce')
+            mask &= post_count.notna() & (post_count >= filters['min_post_count'])
             
         if filters.get('search_text'):
             q = filters['search_text'].lower()

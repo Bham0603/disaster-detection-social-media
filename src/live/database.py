@@ -2,14 +2,21 @@ import sqlite3
 import os
 import json
 from datetime import datetime
+from src.live.schema import parse_created_at
 
 class LiveDatabase:
     def __init__(self, db_path: str):
         self.db_path = db_path
-        os.makedirs(os.path.dirname(os.path.abspath(db_path)), exist_ok=True)
+        self._mem_conn = None
+        if self.db_path != ':memory:':
+            os.makedirs(os.path.dirname(os.path.abspath(db_path)), exist_ok=True)
         self._init_db()
 
     def _get_conn(self):
+        if self.db_path == ':memory:':
+            if self._mem_conn is None:
+                self._mem_conn = sqlite3.connect(self.db_path, check_same_thread=False)
+            return self._mem_conn
         return sqlite3.connect(self.db_path)
 
     def _init_db(self):
@@ -38,7 +45,9 @@ class LiveDatabase:
                     incident_id TEXT PRIMARY KEY,
                     representative_text TEXT,
                     primary_location TEXT,
+                    severity_score REAL,
                     severity_level TEXT,
+                    urgency_score REAL,
                     urgency_level TEXT,
                     confidence REAL,
                     post_count INTEGER,
@@ -58,16 +67,22 @@ class LiveDatabase:
             ''')
             
             # Auto-migrate missing columns for existing DBs
-            try:
-                c.execute('ALTER TABLE incidents ADD COLUMN country TEXT')
-                c.execute('ALTER TABLE incidents ADD COLUMN region TEXT')
-                c.execute('ALTER TABLE incidents ADD COLUMN latitude REAL')
-                c.execute('ALTER TABLE incidents ADD COLUMN longitude REAL')
-                c.execute('ALTER TABLE incidents ADD COLUMN locations_ranked TEXT')
-                c.execute('ALTER TABLE incidents ADD COLUMN location_confidence REAL')
-                conn.commit()
-            except sqlite3.OperationalError:
-                pass # Columns already exist
+            columns_to_add = [
+                ('country', 'TEXT'),
+                ('region', 'TEXT'),
+                ('latitude', 'REAL'),
+                ('longitude', 'REAL'),
+                ('locations_ranked', 'TEXT'),
+                ('location_confidence', 'REAL'),
+                ('severity_score', 'REAL'),
+                ('urgency_score', 'REAL')
+            ]
+            for col, dtype in columns_to_add:
+                try:
+                    c.execute(f'ALTER TABLE incidents ADD COLUMN {col} {dtype}')
+                except sqlite3.OperationalError:
+                    pass
+            conn.commit()
             
             # Incident-Posts mapping table
             c.execute('''
@@ -98,7 +113,7 @@ class LiveDatabase:
                     post_data['source'],
                     post_data['author_id_or_handle'],
                     post_data['text'],
-                    post_data['created_at'].isoformat(),
+                    parse_created_at(post_data['created_at']).isoformat(),
                     post_data.get('language'),
                     post_data.get('post_url'),
                     media_urls_json,
@@ -120,16 +135,18 @@ class LiveDatabase:
                 
             c.execute('''
                 INSERT INTO incidents (
-                    incident_id, representative_text, primary_location, severity_level, 
-                    urgency_level, confidence, post_count, humanitarian_category, 
+                    incident_id, representative_text, primary_location, severity_score, severity_level, 
+                    urgency_score, urgency_level, confidence, post_count, humanitarian_category, 
                     disaster_event, first_seen_at, last_activity_at, status, embedding,
                     country, region, latitude, longitude, locations_ranked, location_confidence
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             ''', (
                 incident['incident_id'],
                 incident['representative_text'],
                 incident.get('primary_location'),
+                incident.get('severity_score'),
                 incident['severity_level'],
+                incident.get('urgency_score'),
                 incident['urgency_level'],
                 incident['confidence'],
                 incident['post_count'],
@@ -158,15 +175,17 @@ class LiveDatabase:
                 
             c.execute('''
                 UPDATE incidents 
-                SET representative_text=?, primary_location=?, severity_level=?,
-                    urgency_level=?, confidence=?, post_count=?, humanitarian_category=?,
+                SET representative_text=?, primary_location=?, severity_score=?, severity_level=?,
+                    urgency_score=?, urgency_level=?, confidence=?, post_count=?, humanitarian_category=?,
                     disaster_event=?, last_activity_at=?, status=?, embedding=?,
                     country=?, region=?, latitude=?, longitude=?, locations_ranked=?, location_confidence=?
                 WHERE incident_id=?
             ''', (
                 incident['representative_text'],
                 incident.get('primary_location'),
+                incident.get('severity_score'),
                 incident['severity_level'],
+                incident.get('urgency_score'),
                 incident['urgency_level'],
                 incident['confidence'],
                 incident['post_count'],

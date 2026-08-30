@@ -1,5 +1,5 @@
 import os
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import List, Dict, Any, Tuple
 import requests
 
@@ -55,11 +55,13 @@ class XProvider(LiveProvider):
         author = raw.get('author_id', 'unknown')
         text = raw.get('text', '')
         
+        from src.live.schema import parse_created_at
+        
         created_at_str = raw.get('created_at')
         try:
-            created_at = datetime.fromisoformat(created_at_str.replace('Z', '+00:00'))
-        except (ValueError, TypeError, AttributeError):
-            created_at = datetime.utcnow()
+            created_at = parse_created_at(created_at_str)
+        except (ValueError, TypeError):
+            created_at = datetime.now(timezone.utc)
 
         media_urls = []
         attachments = raw.get('attachments', {})
