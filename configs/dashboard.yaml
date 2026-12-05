@@ -1,11 +1,13 @@
 paths:
-  incident_data: "outputs/incident_clusters.csv"
+  incident_data: "data/demo/incident_clusters_demo.csv"
+  historical_data: "outputs/historical_incidents.csv"
+  live_db: "data/live/incidents.db"
 map:
   default_center: [20.0, 0.0]
   default_zoom: 2
   max_zoom: 18
   tiles: "OpenStreetMap"
 ui:
-  page_title: "AI Disaster Monitoring"
-  page_icon: "🌍"
+  page_title: "AI Disaster Monitoring & Global Situational Awareness"
+  page_icon: ":material/public:"
   layout: "wide"

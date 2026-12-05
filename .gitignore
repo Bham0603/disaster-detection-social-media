@@ -40,11 +40,13 @@ ENV/
 .env
 *.env
 !.env.example
+.streamlit/secrets.toml
 
 # =============================================================================
 # Data — NEVER commit datasets
 # =============================================================================
-data/raw/
+data/raw/*
+!data/raw/.gitkeep
 data/processed/
 data/interim/
 data/external/
@@ -103,4 +105,16 @@ mlruns/
 data/live/raw/
 data/live/normalized/
 data/live/incidents.db
+data/live/*.db
+data/live/*.db-wal
+data/live/*.db-shm
+data/live/*.pid
+data/live/*.lock
+*.db
+*.sqlite
+*.sqlite3
 
+
+# Include the small, clearly labelled dashboard smoke-test dataset.
+!data/demo/
+!data/demo/*.csv

@@ -5,7 +5,12 @@ from sentence_transformers import SentenceTransformer
 
 class SemanticEmbedder:
     def __init__(self, model_name="all-MiniLM-L6-v2", device="cpu"):
-        self.model = SentenceTransformer(model_name, device=device)
+        try:
+            self.model = SentenceTransformer(
+                model_name, device=device, local_files_only=True
+            )
+        except Exception:
+            self.model = SentenceTransformer(model_name, device=device)
         self.model_name = model_name
 
     def encode(self, texts, batch_size=32, show_progress_bar=True):

@@ -1,7 +1,7 @@
 """Canonical dashboard contract for incident records.
 
 The offline CSV and the live SQLite database are produced by different parts of
-the system and may not have exactly the same columns.  This module is the
+the system and may not have exactly the same columns. This module is the
 single boundary where those source-specific records become dashboard records.
 It deliberately preserves missing values as ``pd.NA`` instead of substituting
 display-friendly values, especially for numeric severity and urgency scores.
@@ -16,8 +16,11 @@ import pandas as pd
 
 CANONICAL_INCIDENT_COLUMNS = (
     "incident_id",
+    "title",
     "representative_text",
+    "description",
     "primary_location",
+    "city",
     "severity_score",
     "severity_level",
     "urgency_score",
@@ -26,13 +29,20 @@ CANONICAL_INCIDENT_COLUMNS = (
     "post_count",
     "humanitarian_category",
     "disaster_event",
+    "disaster_type",
     "first_seen_at",
     "last_activity_at",
+    "created_at",
+    "updated_at",
     "status",
     "latitude",
     "longitude",
     "country",
     "region",
+    "source",
+    "source_url",
+    "verification_status",
+    "evidence_keywords",
     "locations_ranked",
 )
 
@@ -51,36 +61,55 @@ _STRING_COLUMNS = tuple(
     if column not in _NUMERIC_COLUMNS and column != "locations_ranked"
 )
 
-# Aliases are only source-field names for the same underlying value.  In
-# particular, a level is never used as a replacement for its numeric score.
+# Aliases are only source-field names for the same underlying value.
+# Note: `severity` / `urgency` in the live DB may contain lowercase string labels
+# while numeric scores live in `severity_score` / `urgency_score`. Keeping
+# `severity_score` first ensures numeric scores are preferred and labels map cleanly.
 _FIELD_ALIASES = {
     "incident_id": ("incident_id", "id"),
+    "title": ("title",),
     "representative_text": (
+        "representative_text",
+        "representative_post",
+        "description",
+        "processed_text",
+        "text",
+    ),
+    "description": (
+        "description",
         "representative_text",
         "representative_post",
         "processed_text",
         "text",
     ),
-    "primary_location": ("primary_location", "location"),
+    "primary_location": ("primary_location", "city", "location"),
+    "city": ("city", "primary_location", "location"),
     "severity_score": ("severity_score", "severity"),
-    "severity_level": ("severity_level", "severity_label"),
+    "severity_level": ("severity_level", "severity", "severity_label"),
     "urgency_score": ("urgency_score", "urgency"),
-    "urgency_level": ("urgency_level", "urgency_label"),
-    "confidence": ("confidence", "informativeness_confidence", "info_conf"),
+    "urgency_level": ("urgency_level", "urgency", "urgency_label"),
+    "confidence": ("confidence", "confidence_score", "informativeness_confidence", "info_conf"),
     "post_count": ("post_count", "supporting_post_count"),
     "humanitarian_category": (
         "humanitarian_category",
         "humanitarian",
         "category",
     ),
-    "disaster_event": ("disaster_event", "event", "event_type"),
+    "disaster_event": ("disaster_event", "disaster_type", "event", "event_type"),
+    "disaster_type": ("disaster_type", "disaster_event", "event", "event_type"),
     "first_seen_at": ("first_seen_at", "created_at"),
     "last_activity_at": ("last_activity_at", "updated_at"),
+    "created_at": ("created_at", "first_seen_at"),
+    "updated_at": ("updated_at", "last_activity_at"),
     "status": ("status", "lifecycle_status"),
     "latitude": ("latitude", "lat"),
     "longitude": ("longitude", "lon", "lng"),
     "country": ("country",),
     "region": ("region", "state"),
+    "source": ("source", "provider"),
+    "source_url": ("source_url", "post_url"),
+    "verification_status": ("verification_status",),
+    "evidence_keywords": ("evidence_keywords",),
     "locations_ranked": ("locations_ranked", "locations"),
 }
 

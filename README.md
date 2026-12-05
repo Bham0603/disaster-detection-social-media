@@ -165,9 +165,84 @@ disaster_detection_social_media/
     └── placeholder/
 ```
 
-## Getting Started
+## Getting Started (Windows 10/11)
 
-See [DEVELOPMENT_GUIDE.md](docs/DEVELOPMENT_GUIDE.md) for setup instructions.
+See [DEVELOPMENT_GUIDE.md](docs/DEVELOPMENT_GUIDE.md) for detailed developer setup.
+
+### 1. Fresh Installation (PowerShell)
+
+```powershell
+git clone https://github.com/Bham0603/disaster-detection-social-media.git
+cd disaster-detection-social-media
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install --upgrade pip
+pip install -r requirements.txt
+copy .env.example .env
+```
+
+### 2. Initialize SQLite Database & Import Global Historical Incidents
+
+```powershell
+# Initialize / migrate SQLite database safely (creates data/live/incidents.db)
+python scripts\init_db.py
+
+# Optional: Prepare verified global historical incidents from QCRI/CrisisBench-all-lang (CC BY-NC-SA 4.0)
+python scripts\prepare_historical_data.py
+```
+
+### 3. Run Live Ingestion & Global Dashboard
+
+```powershell
+# Run one live ingestion cycle (USGS, GDACS, Bluesky public search)
+python scripts\run_live_ingestion.py --once
+
+# Or run continuous background polling (default interval: 60s)
+python scripts\run_live_ingestion.py --continuous
+# (Or double-click start_live_ingestion.bat)
+
+# Launch the Streamlit dashboard
+python -m streamlit run dashboard.py
+# (Or double-click start_dashboard.bat)
+```
+
+Open the local URL printed by Streamlit (normally `http://localhost:8501`).
+
+#### Optional: CARTO Dark Matter Basemap (`CARTO_API_KEY`)
+
+The map automatically uses **OpenStreetMap** when no CARTO key is configured (avoiding the `"API KEY REQUIRED"` watermark). To enable **CARTO Dark Matter** raster tiles:
+
+```powershell
+copy .streamlit\secrets.toml.example .streamlit\secrets.toml
+```
+
+Then set your key inside `.streamlit/secrets.toml` (gitignored):
+
+```toml
+CARTO_API_KEY = "your_carto_api_key_here"
+```
+
+### 4. Data Sources, Verification Status & Attribution
+
+- **Live (SQLite) Mode**:
+  - **USGS Earthquake Hazards Program** (`official_verified`, no API key required): Global M4.5+ earthquakes via GeoJSON feed.
+  - **Global Disaster Alert and Coordination System, GDACS** (`official_verified`, no API key required): UN-OCHA / EC-JRC global alerts for earthquakes, cyclones/hurricanes/typhoons, floods, volcanic eruptions, droughts, and wildfires.
+  - **Bluesky Social (AT Protocol)** (`unverified_social`): Global disaster posts via `api.bsky.app` public search; set `BLUESKY_USERNAME` and `BLUESKY_PASSWORD` (App Password) in `.env` for authenticated cursor pagination.
+  - **NASA FIRMS (LANCE)** (`official_sensor`, optional `NASA_FIRMS_MAP_KEY`): Falls back to public 24-hour global active-fire CSV when unset; filters for high-confidence, high-FRP wildfire hotspots.
+  - **UN OCHA ReliefWeb API v2** (`official_verified`, optional `RELIEFWEB_APPNAME`): Requires an approved `appname` from `https://apidoc.reliefweb.int/#appname`.
+  - **X (Twitter) API v2** (`unverified_social`, optional `X_BEARER_TOKEN`): Disabled gracefully when token is unset.
+- **Offline (Historical) Mode**:
+  - `outputs/historical_incidents.csv`: Real worldwide disaster events imported from QCRI CrisisBench v1.0 (`CC BY-NC-SA 4.0`) via `scripts/prepare_historical_data.py`.
+  - `data/demo/incident_clusters_demo.csv`: Small 6-row illustrative smoke-test sample (`DEMO-001`..`DEMO-006`) clearly labelled as `DEMO`.
+
+### 5. Running Verification Checks
+
+```powershell
+python -m compileall app src scripts tests dashboard.py
+python scripts\check_environment.py
+python scripts\test_dashboard.py
+python -m pytest -v
+```
 
 ## License
 

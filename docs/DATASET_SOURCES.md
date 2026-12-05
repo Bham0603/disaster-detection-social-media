@@ -100,8 +100,8 @@ crisis_datasets_benchmarks_v1.0/
 
 ### Access Method
 
-**Automatic download** supported via direct HTTP download of the tar.gz archive.
-No API key or authentication required.
+- **Primary Mirror (Verified Active)**: `QCRI/CrisisBench-all-lang` on Hugging Face (`https://huggingface.co/datasets/QCRI/CrisisBench-all-lang`, `CC BY-NC-SA 4.0`). Use `python scripts/prepare_historical_data.py` to reproducibly download and build `outputs/historical_incidents.csv`.
+- **Legacy CrisisNLP Archive**: `crisisnlp.qcri.org` direct tarball (`src/data/download_dataset.py`). Note that `crisisnlp.qcri.org` DNS resolution may be unavailable; prefer the Hugging Face mirror when automating fresh setups.
 
 ---
 

@@ -32,6 +32,13 @@ def check_python_version() -> None:
 def check_pytorch() -> None:
     """Check PyTorch installation, version, and CUDA support."""
     try:
+        # On Windows, importing pyarrow/pandas before torch prevents a known DLL
+        # load-order access violation when pandas is subsequently imported.
+        try:
+            import pyarrow  # noqa: F401
+            import pandas  # noqa: F401
+        except ImportError:
+            pass
         import torch
 
         print(f"\nPyTorch version: {torch.__version__}")
