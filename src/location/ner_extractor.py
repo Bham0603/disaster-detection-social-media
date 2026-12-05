@@ -1,53 +1,125 @@
-"""Named Entity Recognition for Location Extraction using Hugging Face pipelines."""
+"""Named Entity Recognition for Location Extraction with offline gazetteer fallback."""
+
+from __future__ import annotations
+
+import logging
+import re
 
 from transformers import pipeline
-import logging
+
+from src.location.gazetteer import Gazetteer
 
 logger = logging.getLogger(__name__)
 
+# Common false-positive tokens NER sometimes tags in disaster tweets
+NON_LOCATION_STOPWORDS = {
+    "rt",
+    "via",
+    "breaking",
+    "urgent",
+    "alert",
+    "news",
+    "earthquake",
+    "flood",
+    "flooding",
+    "wildfire",
+    "hurricane",
+    "typhoon",
+    "cyclone",
+    "tsunami",
+    "landslide",
+    "emergency",
+    "http",
+    "https",
+}
+
+
+_NER_PIPELINE_CACHE: dict[str, object] = {}
+
+
 class LocationNER:
-    """Extracts Location entities from text using a pre-trained NER model."""
-    
+    """Extracts Location entities from text using NER with gazetteer fallback."""
+
     def __init__(self, model_name: str = "dslim/bert-base-NER"):
-        """
-        Initializes the NER pipeline.
-        dslim/bert-base-NER is trained on CoNLL-2003 and extracts LOC, PER, ORG, MISC.
-        """
-        logger.info(f"Loading NER model '{model_name}'... (This may take a moment)")
-        # aggregation_strategy="simple" automatically merges B-LOC and I-LOC into a single word
-        self.ner_pipeline = pipeline("ner", model=model_name, aggregation_strategy="simple")
-        logger.info("NER model loaded successfully.")
+        self.model_name = model_name
+        self.ner_pipeline = _NER_PIPELINE_CACHE.get(model_name)
+        self.gazetteer = Gazetteer()
+
+        if self.ner_pipeline is None:
+            try:
+                logger.info("Loading NER model '%s'...", model_name)
+                try:
+                    self.ner_pipeline = pipeline(
+                        "ner",
+                        model=model_name,
+                        aggregation_strategy="simple",
+                        model_kwargs={"local_files_only": True},
+                    )
+                except Exception:
+                    self.ner_pipeline = pipeline(
+                        "ner", model=model_name, aggregation_strategy="simple"
+                    )
+                _NER_PIPELINE_CACHE[model_name] = self.ner_pipeline
+                logger.info("NER model loaded successfully.")
+            except Exception as exc:
+                logger.warning(
+                    "NER model '%s' unavailable (%s); falling back to gazetteer phrase matching.",
+                    model_name,
+                    exc,
+                )
+
+    def _gazetteer_fallback(self, text: str) -> list[dict]:
+        """Deterministic fallback extractor when transformer NER is unavailable."""
+        candidates = re.findall(r"\b[A-Z][a-zA-Z]+(?:\s+[A-Z][a-zA-Z]+){0,2}\b", text)
+        matches = []
+        seen = set()
+        for cand in candidates:
+            low = cand.lower()
+            if low in seen or low in NON_LOCATION_STOPWORDS:
+                continue
+            if self.gazetteer.validate_location(low):
+                seen.add(low)
+                matches.append(
+                    {
+                        "text": cand,
+                        "type": "LOCATION",
+                        "start": text.find(cand),
+                        "end": text.find(cand) + len(cand),
+                        "ner_confidence": 0.72,
+                    }
+                )
+        return matches
 
     def extract_locations(self, text: str) -> list[dict]:
-        """
-        Extracts entities of type 'LOC' (Location) from the text.
-        Returns a list of dictionaries with 'entity', 'word', 'start', 'end', 'score'.
-        """
-        if not text or not text.strip():
+        """Extract LOC entities from text."""
+        if not text or not str(text).strip():
             return []
-            
+
+        if self.ner_pipeline is None:
+            return self._gazetteer_fallback(text)
+
         try:
-            # TokenClassification pipelines typically don't accept truncation directly via kwargs in some versions.
-            # However, bert-base usually has a max length of 512 implicitly via its tokenizer.
-            # Since social media posts are short, we don't need explicit truncation here.
             entities = self.ner_pipeline(text)
-        except Exception as e:
-            logger.error(f"Error extracting NER for text: {text[:50]}... Error: {e}")
-            return []
+        except Exception as exc:
+            logger.error("Error extracting NER for text: %s... Error: %s", text[:50], exc)
+            return self._gazetteer_fallback(text)
 
         locations = []
         for ent in entities:
-            # We only care about Locations (LOC). Some models might output 'GPE', but dslim/bert-base-NER uses 'LOC'
-            if ent.get('entity_group') == 'LOC' or ent.get('entity') == 'LOC':
-                # Convert entity to string form
-                word = ent.get('word', '').strip()
-                if word:
-                    locations.append({
+            if ent.get("entity_group") == "LOC" or ent.get("entity") == "LOC":
+                word = ent.get("word", "").strip()
+                if not word or len(word) < 2:
+                    continue
+                if word.lower() in NON_LOCATION_STOPWORDS:
+                    continue
+                locations.append(
+                    {
                         "text": word,
                         "type": "LOCATION",
-                        "start": ent.get('start'),
-                        "end": ent.get('end'),
-                        "ner_confidence": float(ent.get('score', 0.0))
-                    })
-                    
+                        "start": ent.get("start"),
+                        "end": ent.get("end"),
+                        "ner_confidence": float(ent.get("score", 0.0)),
+                    }
+                )
+
         return locations

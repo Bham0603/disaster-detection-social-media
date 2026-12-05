@@ -20,7 +20,10 @@ class SignalExtractor:
     """Extracts explicit numeric and keyword signals from disaster texts."""
     
     def __init__(self, config_path: str = "configs/severity.yaml"):
-        with open(config_path, "r", encoding="utf-8") as f:
+        resolved = Path(config_path)
+        if not resolved.is_file():
+            resolved = Path(__file__).resolve().parents[2] / config_path
+        with open(resolved, "r", encoding="utf-8") as f:
             self.config = yaml.safe_load(f)
             
         self.keywords = self.config.get("keywords", {})

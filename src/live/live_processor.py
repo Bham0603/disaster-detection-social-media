@@ -1,160 +1,172 @@
-import torch
-from transformers import AutoTokenizer, AutoModelForSequenceClassification
-from sentence_transformers import SentenceTransformer
-from typing import Dict, Any, Optional
-import io
-import requests
-from PIL import Image
+from __future__ import annotations
 
-from src.live.schema import NormalizedPost
-from src.preprocessing.text_cleaner import preprocess_text, PreprocessingConfig
-from src.severity.signal_extractor import SignalExtractor
-from src.severity.rule_engine import SeverityEngine
-from src.severity.urgency_engine import UrgencyEngine
-from src.location.ner_extractor import LocationNER
-from src.location.location_normalizer import LocationNormalizer
-from src.location.geocoder import OfflineGeocoder
-# Assuming torchvision for optional image damage model
+import hashlib
+import logging
+import re
+from typing import Any, Dict, List, Optional
+
+# Ensure pyarrow/pandas DLLs initialize before torch on Windows to avoid
+# access violations when transformers/sklearn subsequently import pyarrow.
 try:
-    import torchvision.transforms as transforms
-except ImportError:
-    transforms = None
+    import pyarrow  # noqa: F401
+    import pandas  # noqa: F401
+except Exception:
+    pass
+
+import numpy as np
+import torch
+
+from src.live.classifier import DisasterNLPClassifier
+from src.live.schema import NormalizedPost
+from src.location.geocoder import OfflineGeocoder, validate_coordinates
+from src.location.location_normalizer import LocationNormalizer
+from src.location.ner_extractor import LocationNER
+from src.preprocessing.text_cleaner import PreprocessingConfig, preprocess_text
+from src.severity.rule_engine import SeverityEngine
+from src.severity.signal_extractor import SignalExtractor
+from src.severity.urgency_engine import UrgencyEngine
+
+logger = logging.getLogger(__name__)
+
+
+def _fallback_embedding(text: str, dim: int = 384) -> np.ndarray:
+    """Deterministic L2-normalized hashed n-gram embedding fallback."""
+    vec = np.zeros(dim, dtype=np.float32)
+    tokens = re.findall(r"[a-z0-9]+", (text or "").lower())
+    for tok in tokens:
+        idx = int(hashlib.md5(tok.encode("utf-8")).hexdigest(), 16) % dim
+        vec[idx] += 1.0
+    norm = float(np.linalg.norm(vec))
+    if norm > 0:
+        vec /= norm
+    return vec
+
+
+_EMBEDDING_MODEL_CACHE: Dict[str, Any] = {}
+
 
 class LiveProcessor:
+    """End-to-end NLP, severity/urgency, and global geolocation processor."""
+
     def __init__(self, config: Dict[str, Any]):
-        self.config = config
+        self.config = config or {}
         self.device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-        print(f"[LiveProcessor] Initializing on {self.device}...")
+        logger.info("[LiveProcessor] Initializing on %s...", self.device)
 
-        # Text models
         self.text_config = PreprocessingConfig()
-        self.info_tokenizer, self.info_model, self.info_id2label = self._load_transformer("outputs/models/transformer_best")
-        self.hum_tokenizer, self.hum_model, self.hum_id2label = self._load_transformer("outputs/models/humanitarian_transformer_best")
-        
-        # Incident Embedding Model
-        self.embedding_model = SentenceTransformer('all-MiniLM-L6-v2', device=self.device)
+        self.classifier = DisasterNLPClassifier(device=self.device)
+        self.model_backend = self.classifier.model_backend
 
-        # Rules & Location
+        # Sentence embedding model with process-level cache & offline-safe fallback
+        cache_key = str(self.device)
+        self.embedding_model = _EMBEDDING_MODEL_CACHE.get(cache_key)
+        if self.embedding_model is None:
+            try:
+                from sentence_transformers import SentenceTransformer
+
+                try:
+                    self.embedding_model = SentenceTransformer(
+                        "all-MiniLM-L6-v2", device=cache_key, local_files_only=True
+                    )
+                except Exception:
+                    self.embedding_model = SentenceTransformer(
+                        "all-MiniLM-L6-v2", device=cache_key
+                    )
+                _EMBEDDING_MODEL_CACHE[cache_key] = self.embedding_model
+            except Exception as exc:
+                logger.warning(
+                    "SentenceTransformer 'all-MiniLM-L6-v2' unavailable (%s); using hashed embedding fallback.",
+                    exc,
+                )
+
+        # Severity, urgency, and global geolocation components
         self.signal_extractor = SignalExtractor()
         self.severity_engine = SeverityEngine()
         self.urgency_engine = UrgencyEngine()
-        
+
         self.ner = LocationNER(model_name="dslim/bert-base-NER")
         self.normalizer = LocationNormalizer()
         self.geocoder = OfflineGeocoder()
 
-        # Try to load image model if present
-        self.image_model = None
-        self.image_transform = None
-        self._try_load_image_model("outputs/models/image_damage_best/best_model.pth")
+    def _encode_embedding(self, text: str) -> np.ndarray:
+        if self.embedding_model is not None:
+            try:
+                emb = self.embedding_model.encode(text, normalize_embeddings=True)
+                return np.asarray(emb, dtype=np.float32)
+            except Exception as exc:
+                logger.warning("Embedding encode failed (%s); using fallback vector.", exc)
+        return _fallback_embedding(text)
 
-    def _load_transformer(self, model_dir):
-        tokenizer = AutoTokenizer.from_pretrained(model_dir)
-        model = AutoModelForSequenceClassification.from_pretrained(model_dir)
-        model.to(self.device)
-        model.eval()
-        id2label = {int(k): v for k, v in model.config.id2label.items()}
-        return tokenizer, model, id2label
-
-    def _try_load_image_model(self, model_path):
-        import os
-        if not os.path.exists(model_path):
-            print("[LiveProcessor] Image model not found. Proceeding with text only.")
-            return
-
-        try:
-            # Determine if mobilenet or efficientnet from checkpoint or hardcode for now
-            # To be safe, we'll skip image model prediction if architecture is unknown,
-            # but user says "Use the existing Phase 9/10 image models".
-            # For simplicity, if we don't have the architecture, we skip.
-            print("[LiveProcessor] Optional image model path exists, but architecture auto-load not fully implemented here. Proceeding with text.")
-        except Exception as e:
-            print(f"[LiveProcessor] Failed to load image model: {e}")
-
-    def _predict_text(self, text: str, tokenizer, model, id2label):
-        encoded = tokenizer(text, return_tensors='pt', padding=True, truncation=True, max_length=128).to(self.device)
-        with torch.no_grad():
-            outputs = model(**encoded)
-            probs = torch.nn.functional.softmax(outputs.logits, dim=1)
-            conf, pred = torch.max(probs, dim=1)
-        return id2label[pred.item()], conf.item()
-
-    def process_post(self, post: NormalizedPost) -> Optional[Dict[str, Any]]:
-        # 1. Clean Text
-        cleaned_text = preprocess_text(post.text, self.text_config)
-        if not cleaned_text:
-            return None # Unusable text
-
-        # 2. Informativeness
-        info_pred, info_conf = self._predict_text(cleaned_text, self.info_tokenizer, self.info_model, self.info_id2label)
-        
-        min_conf = self.config.get('filters', {}).get('minimum_confidence', 0.50)
-        if info_pred == "not_informative" or info_conf < min_conf:
-            return None # Skip uninformative
-
-        # 3. Humanitarian
-        hum_pred, hum_conf = self._predict_text(cleaned_text, self.hum_tokenizer, self.hum_model, self.hum_id2label)
-
-        # 4. Severity & Urgency
-        signals = self.signal_extractor.extract_signals(
-            cleaned_text, info_pred, info_conf, hum_pred, hum_conf
-        )
-        sev_score, sev_lvl, _ = self.severity_engine.calculate_severity(signals)
-        urg_score, urg_lvl, _ = self.urgency_engine.calculate_urgency(signals)
-
-        # 5. Location
-        raw_locs = self.ner.extract_locations(post.text) # Usually better on raw casing
+    def _resolve_social_locations(self, raw_text: str) -> Dict[str, Any]:
+        raw_locs = self.ner.extract_locations(raw_text)
         norm_locs = self.normalizer.normalize_locations(raw_locs)
-        
+
         primary_loc = None
-        lat, lon = None, None
-        country, region = None, None
-        geocoding_status = 'unresolved'
+        city = None
+        lat: Optional[float] = None
+        lon: Optional[float] = None
+        country: Optional[str] = None
+        region: Optional[str] = None
+        geocoding_status = "unresolved"
         loc_conf = 0.0
-        locations_ranked = []
-        
+        locations_ranked: List[Dict[str, Any]] = []
+
+        context_names = [loc["location_normalized"] for loc in norm_locs]
+
         if norm_locs:
-            # We preserve all locations
             for loc in norm_locs:
-                geo = self.geocoder.geocode(loc['location_normalized'])
-                locations_ranked.append({
-                    'location_text': loc['text'],
-                    'location_normalized': loc['location_normalized'],
-                    'confidence': loc.get('score', 0.0), # typically NER pipelines use 'score'
-                    'country': geo.get('country'),
-                    'region': geo.get('state'), # region maps to state in geocoder
-                    'latitude': geo.get('latitude'),
-                    'longitude': geo.get('longitude'),
-                    'geocoding_status': geo.get('geocoding_status', 'unresolved')
-                })
-                
-            # For primary fallback
-            best_loc = locations_ranked[0]
-            if best_loc.get('geocoding_status') in ["resolved_city", "resolved_country"]:
-                primary_loc = best_loc['location_normalized']
-                lat = best_loc['latitude']
-                lon = best_loc['longitude']
-                country = best_loc['country']
-                region = best_loc['region']
-                geocoding_status = best_loc['geocoding_status']
-                loc_conf = best_loc['confidence']
+                geo = self.geocoder.geocode(
+                    loc["location_normalized"], context_locations=context_names
+                )
+                valid_lat, valid_lon = validate_coordinates(
+                    geo.get("latitude"), geo.get("longitude")
+                )
+                locations_ranked.append(
+                    {
+                        "location_text": loc["text"],
+                        "location_normalized": loc["location_normalized"],
+                        "confidence": loc.get("ner_confidence", loc.get("score", 0.0)),
+                        "city": geo.get("city"),
+                        "country": geo.get("country"),
+                        "region": geo.get("state"),
+                        "latitude": valid_lat,
+                        "longitude": valid_lon,
+                        "geocoding_status": geo.get("geocoding_status", "unresolved"),
+                    }
+                )
 
-        # 6. Embedding
-        embedding = self.embedding_model.encode(cleaned_text)
+            # Prefer a city-resolved entry (with valid coordinates) over country-only entries
+            best_loc = next(
+                (item for item in locations_ranked if item.get("geocoding_status") == "resolved_city"),
+                None,
+            )
+            if best_loc is None:
+                best_loc = next(
+                    (
+                        item
+                        for item in locations_ranked
+                        if item.get("geocoding_status") in {"resolved_country", "resolved_region"}
+                    ),
+                    locations_ranked[0],
+                )
 
-        # 7. Package result
+            if best_loc.get("geocoding_status") in {"resolved_city", "resolved_country", "resolved_region"}:
+                primary_loc = best_loc["location_normalized"]
+                city = best_loc.get("city") or (
+                    best_loc["location_normalized"].title()
+                    if best_loc.get("geocoding_status") == "resolved_city"
+                    else None
+                )
+                lat = best_loc["latitude"]
+                lon = best_loc["longitude"]
+                country = best_loc["country"]
+                region = best_loc["region"]
+                geocoding_status = best_loc["geocoding_status"]
+                loc_conf = float(best_loc["confidence"] or 0.0)
+
         return {
-            "post_id": post.post_id,
-            "processed_text": cleaned_text,
-            "informativeness": info_pred,
-            "info_conf": info_conf,
-            "humanitarian": hum_pred,
-            "hum_conf": hum_conf,
-            "severity_score": sev_score,
-            "severity_level": sev_lvl,
-            "urgency_score": urg_score,
-            "urgency_level": urg_lvl,
             "primary_location": primary_loc,
+            "city": city,
             "latitude": lat,
             "longitude": lon,
             "country": country,
@@ -162,5 +174,141 @@ class LiveProcessor:
             "geocoding_status": geocoding_status,
             "location_confidence": loc_conf,
             "locations_ranked": locations_ranked,
-            "embedding": embedding.tobytes()
+        }
+
+    def _resolve_official_location(self, post: NormalizedPost) -> Dict[str, Any]:
+        meta = post.provider_metadata or {}
+        lat, lon = validate_coordinates(meta.get("latitude"), meta.get("longitude"))
+        place = meta.get("place") or meta.get("country_raw") or ""
+        country = self.geocoder.normalize_country(meta.get("country_raw") or meta.get("iso3"))
+        region = None
+        city = None
+        primary_loc = place.strip() or country or None
+        geocoding_status = "unresolved"
+
+        if lat is not None and lon is not None:
+            rev = self.geocoder.reverse_lookup(lat, lon)
+            city = rev.get("city")
+            region = rev.get("region")
+            if not country or country == "Southern East Pacific Rise":
+                country = rev.get("country") or country
+            if place:
+                geo_place = self.geocoder.geocode(place)
+                if geo_place.get("country") and (not country or country == "International Waters / Offshore"):
+                    country = geo_place["country"]
+                city = city or geo_place.get("city")
+            primary_loc = primary_loc or city or country or f"{lat:.2f}, {lon:.2f}"
+            geocoding_status = "resolved_coords"
+        elif place:
+            geo = self.geocoder.geocode(place)
+            lat, lon = validate_coordinates(geo.get("latitude"), geo.get("longitude"))
+            country = country or geo.get("country")
+            region = geo.get("state")
+            city = geo.get("city")
+            geocoding_status = geo.get("geocoding_status", "unresolved")
+
+        locations_ranked = []
+        if primary_loc:
+            locations_ranked.append(
+                {
+                    "location_text": primary_loc,
+                    "location_normalized": primary_loc.lower(),
+                    "confidence": 0.98 if lat is not None else 0.8,
+                    "city": city,
+                    "country": country,
+                    "region": region,
+                    "latitude": lat,
+                    "longitude": lon,
+                    "geocoding_status": geocoding_status,
+                }
+            )
+
+        return {
+            "primary_location": primary_loc,
+            "city": city,
+            "latitude": lat,
+            "longitude": lon,
+            "country": country,
+            "region": region,
+            "geocoding_status": geocoding_status,
+            "location_confidence": 0.98 if lat is not None else (0.75 if country else 0.0),
+            "locations_ranked": locations_ranked,
+        }
+
+    def process_post(self, post: NormalizedPost) -> Optional[Dict[str, Any]]:
+        cleaned_text = preprocess_text(post.text, self.text_config)
+        if not cleaned_text:
+            return None
+
+        meta = post.provider_metadata or {}
+        is_official = bool(post.is_official_source)
+
+        clf = self.classifier.classify(
+            raw_text=post.text,
+            cleaned_text=cleaned_text,
+            is_official_source=is_official,
+            override_disaster_type=meta.get("disaster_type"),
+            override_humanitarian=meta.get("humanitarian_category"),
+            override_confidence=meta.get("confidence"),
+        )
+
+        min_conf = float(self.config.get("filters", {}).get("minimum_confidence", 0.50))
+        if not is_official and (clf.informativeness == "not_informative" or clf.info_conf < min_conf):
+            return None
+
+        if is_official and meta.get("severity_score") is not None:
+            sev_score = float(meta["severity_score"])
+            sev_lvl = str(meta.get("severity_level") or self.severity_engine.get_level(sev_score)).lower()
+            urg_score = float(meta.get("urgency_score", sev_score))
+            urg_lvl = str(meta.get("urgency_level") or self.urgency_engine.get_level(urg_score)).lower()
+        else:
+            signals = self.signal_extractor.extract_signals(
+                cleaned_text,
+                clf.informativeness,
+                clf.info_conf,
+                clf.humanitarian,
+                clf.hum_conf,
+            )
+            sev_score, sev_lvl, _ = self.severity_engine.calculate_severity(signals)
+            urg_score, urg_lvl, _ = self.urgency_engine.calculate_urgency(signals)
+
+        loc_info = (
+            self._resolve_official_location(post)
+            if is_official
+            else self._resolve_social_locations(post.text)
+        )
+
+        embedding = self._encode_embedding(cleaned_text)
+        title = meta.get("title")
+        if not title:
+            snippet = (post.text or cleaned_text).strip().replace("\n", " ")
+            title = snippet[:117] + "..." if len(snippet) > 120 else snippet
+
+        return {
+            "post_id": post.post_id,
+            "external_post_id": post.external_post_id or post.post_id,
+            "source": post.source,
+            "source_url": post.post_url,
+            "author": post.author_id_or_handle,
+            "external_event_id": meta.get("external_event_id"),
+            "verification_status": post.verification_status or (
+                "official_verified" if is_official else "unverified_social"
+            ),
+            "title": title,
+            "processed_text": cleaned_text,
+            "raw_text": post.text,
+            "informativeness": clf.informativeness,
+            "info_conf": clf.info_conf,
+            "humanitarian": clf.humanitarian,
+            "hum_conf": clf.hum_conf,
+            "disaster_type": clf.disaster_type,
+            "report_category": clf.report_category,
+            "model_backend": clf.model_backend,
+            "evidence_keywords": clf.evidence_keywords,
+            "severity_score": sev_score,
+            "severity_level": sev_lvl.lower(),
+            "urgency_score": urg_score,
+            "urgency_level": urg_lvl.lower(),
+            **loc_info,
+            "embedding": embedding.tobytes(),
         }

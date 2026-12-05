@@ -1,23 +1,47 @@
 provider:
   default: bluesky
+  enabled:
+    - usgs
+    - gdacs
+    - bluesky
+
+providers:
+  bluesky:
+    public_search_url: "https://api.bsky.app/xrpc/app.bsky.feed.searchPosts"
+    pds_host: "https://bsky.social"
+    max_pages: 2
+  usgs:
+    feed_url: "https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/4.5_day.geojson"
+    min_magnitude: 4.5
+  gdacs:
+    base_url: "https://www.gdacs.org/gdacsapi/api/events/geteventlist/SEARCH"
+    eventlist: "EQ,TC,FL,VO,DR,WF"
+    alertlevel: "Green;Orange;Red"
+  nasa_firms:
+    instrument: "VIIRS_SNPP_NRT"
+    public_csv_url: "https://firms.modaps.eosdis.nasa.gov/data/active_fire/modis-c6.1/csv/MODIS_C6_1_Global_24h.csv"
+    min_frp: 80.0
+    min_confidence: 80.0
+    max_clusters: 25
+  reliefweb:
+    base_url: "https://api.reliefweb.int/v2/disasters"
 
 polling:
   interval_seconds: 60
   batch_size: 20
-  max_posts_per_cycle: 100
+  max_posts_per_cycle: 150
   timeout_seconds: 10
+  max_retries: 2
 
 queries:
   disaster_keywords:
-    - flood city OR flooding town
-    - earthquake damage OR quake felt
-    - wildfire near OR "forest fire" spreading
-    - cyclone hit OR hurricane coastal
-    - landslide blocked OR landslide road
-    - tornado warning OR tornado touched
-    - tsunami warning OR tsunami hit
-    - evacuation order OR evacuate city
-    - rescue operations OR trapped building
+    - "earthquake damage OR earthquake felt"
+    - "flash flood OR severe flooding"
+    - "wildfire evacuation OR forest fire"
+    - "cyclone landfall OR typhoon warning OR hurricane"
+    - "landslide road blocked OR mudslide"
+    - "tsunami warning OR volcanic eruption"
+    - "building collapse rescue OR industrial explosion"
 
 filters:
   language: en

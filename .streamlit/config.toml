@@ -1,0 +1,17 @@
+[theme]
+base = "dark"
+primaryColor = "#58a6ff"
+backgroundColor = "#0d1117"
+secondaryBackgroundColor = "#161b22"
+textColor = "#e6edf3"
+borderColor = "#30363d"
+showWidgetBorder = true
+showSidebarBorder = true
+baseRadius = "8px"
+buttonRadius = "8px"
+chartCategoricalColors = ["#58a6ff", "#3fb950", "#d29922", "#f85149", "#a371f7", "#db61a2", "#8b949e"]
+
+[theme.sidebar]
+backgroundColor = "#010409"
+secondaryBackgroundColor = "#161b22"
+borderColor = "#30363d"

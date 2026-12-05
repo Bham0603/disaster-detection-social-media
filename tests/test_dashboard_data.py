@@ -29,3 +29,11 @@ def test_incident_provider_load(tmp_path):
     # Check geocoding triggered on valid coords
     assert 'country' in df.columns
     assert 'region' in df.columns
+
+
+def test_default_dashboard_dataset_is_available_and_explicitly_demo():
+    provider = IncidentProvider()
+    df = provider.get_incidents()
+    assert len(df) >= 1
+    assert df["status"].eq("DEMO").all()
+    assert df["incident_id"].str.startswith("DEMO-").all()

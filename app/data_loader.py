@@ -1,27 +1,35 @@
+from __future__ import annotations
+
+from pathlib import Path
+from typing import Any, Dict
+
+import pandas as pd
 import streamlit as st
-from app.services.incident_provider import IncidentProvider
+
 from app.services.incident_contract import normalize_incident_dataframe
+from app.services.incident_provider import IncidentProvider, load_config
+
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
+
 
 @st.cache_resource
-def get_cached_provider():
-    """
-    Returns a cached instance of the IncidentProvider.
-    This prevents reloading the CSV and reverse-geocoding on every interaction.
-    """
-    return IncidentProvider()
+def get_cached_provider(path_key: str = "incident_data") -> IncidentProvider:
+    return IncidentProvider(path_key=path_key)
 
-@st.cache_data
-def load_all_incidents():
-    """
-    Loads all incidents initially. 
-    Uses st.cache_data because it returns a DataFrame.
-    """
-    provider = get_cached_provider()
+
+@st.cache_data(ttl=120)
+def load_all_incidents(path_key: str = "incident_data") -> pd.DataFrame:
+    provider = get_cached_provider(path_key)
     return normalize_incident_dataframe(provider.get_incidents())
-    
-def get_filtered_incidents(filters):
-    """
-    Filters the dataset based on dictionary of filters.
-    """
-    provider = get_cached_provider()
+
+
+def has_historical_dataset() -> bool:
+    cfg = load_config()
+    rel = cfg.get("paths", {}).get("historical_data", "outputs/historical_incidents.csv")
+    path = Path(rel) if Path(rel).is_absolute() else PROJECT_ROOT / rel
+    return path.is_file()
+
+
+def get_filtered_incidents(filters: Dict[str, Any], path_key: str = "incident_data") -> pd.DataFrame:
+    provider = get_cached_provider(path_key)
     return normalize_incident_dataframe(provider.search_incidents(filters))
